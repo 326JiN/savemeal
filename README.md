@@ -5,6 +5,7 @@
 ## GitHub에 올릴 파일
 
 - `save meal2.py`
+- `cooking_controls.py`
 - `requirements.txt`
 - `components/`
 - 4개 메뉴 CSV 파일

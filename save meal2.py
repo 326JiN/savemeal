@@ -8,15 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import streamlit as st
-import streamlit.components.v1 as components
 from PIL import Image
+
+from cooking_controls import CONTROLS_COMPONENT
 
 
 APP_DIR = Path(__file__).resolve().parent
-CONTROLS_COMPONENT = components.declare_component(
-    "savemeal_cooking_controls",
-    path=str(APP_DIR / "components" / "cooking_controls"),
-)
 
 
 @dataclass(frozen=True)
@@ -169,16 +166,16 @@ def calculate_savings(menu_name: str) -> dict[str, int]:
 
 THEME_PALETTES = {
     "Default": {
-        "background": "#F4F5F7",
+        "background": "#FFF8F2",
         "surface": "#FFFFFF",
-        "text": "#1F2937",
-        "muted": "#4B5563",
-        "accent": "#475569",
-        "accent_hover": "#334155",
+        "text": "#2C2825",
+        "muted": "#756A62",
+        "accent": "#D95D39",
+        "accent_hover": "#C64B2E",
         "button_text": "#FFFFFF",
-        "soft": "#E5E7EB",
-        "complete": "#CBD5E1",
-        "border": "#D1D5DB",
+        "soft": "#FCE7DC",
+        "complete": "#DDEBDD",
+        "border": "#EADDD2",
         "scheme": "light",
     },
     "Black": {
@@ -220,6 +217,13 @@ THEME_PALETTES = {
         "border": "#BFDBFE",
         "scheme": "light",
     },
+}
+
+THEME_LABELS = {
+    "Default": "기본",
+    "Black": "다크",
+    "Cream": "크림",
+    "Ocean": "오션",
 }
 
 
@@ -312,46 +316,48 @@ def go_to(phase: str) -> None:
 
 
 def render_home() -> None:
-    st.markdown('<div class="eyebrow">맞춤 레시피 추천</div>', unsafe_allow_html=True)
+    st.markdown('<div class="eyebrow">집밥 절약 레시피</div>', unsafe_allow_html=True)
     st.markdown('<h1 class="main-title">세이브밀</h1>', unsafe_allow_html=True)
     st.markdown(
-        '<p class="sub-title">집에 있는 재료로 만드는 쉬운 한 끼</p>',
+        '<p class="sub-title">집에 있는 재료로 쉽고 알뜰하게, 오늘의 한 끼를 골라보세요.</p>',
         unsafe_allow_html=True,
     )
-    st.subheader("주방 환경을 선택해 주세요")
-    st.radio(
-        "조리 환경",
-        options=("A", "B"),
-        format_func=lambda value: (
-            "자취생 초간단 열원 · 전자레인지 중심"
-            if value == "A"
-            else "일반 가정 · 가스레인지/인덕션 다구 열원"
-        ),
-        horizontal=False,
-        key="kitchen_profile_selector",
-        on_change=select_kitchen_profile,
-        label_visibility="collapsed",
-    )
-    if st.session_state.kitchen_profile == "A":
-        st.selectbox(
-            "전자레인지 출력",
-            options=("700W", "1000W", "모름"),
-            key="microwave_wattage_selector",
-            on_change=select_microwave_wattage,
-            help="출력을 모르면 기기 뒷면이나 문 안쪽의 표시를 확인해 주세요. 모를 때는 1분부터 짧게 가열하고 20초씩 추가하며 상태를 확인합니다.",
+    with st.container(border=True):
+        st.subheader("어떤 주방에서 요리하나요?")
+        st.radio(
+            "조리 환경",
+            options=("A", "B"),
+            format_func=lambda value: (
+                "A · 자취방 / 전자레인지"
+                if value == "A"
+                else "B · 일반 주방 / 가스·인덕션"
+            ),
+            horizontal=False,
+            key="kitchen_profile_selector",
+            on_change=select_kitchen_profile,
+            label_visibility="collapsed",
         )
-        st.caption("칼·도마·가스레인지 없이 주방가위와 전자레인지용 그릇으로 만드는 메뉴를 추천해요.")
-    else:
-        st.info("칼·도마·냄비·프라이팬을 사용하는 단계별 화력 조절 레시피를 보여드려요.")
+        if st.session_state.kitchen_profile == "A":
+            st.selectbox(
+                "전자레인지 출력",
+                options=("700W", "1000W", "모름"),
+                key="microwave_wattage_selector",
+                on_change=select_microwave_wattage,
+                help="출력을 모르면 기기 뒷면이나 문 안쪽의 표시를 확인해 주세요. 모를 때는 1분부터 짧게 가열하고 20초씩 추가하며 상태를 확인합니다.",
+            )
+            st.caption("칼·도마 대신 주방가위, 불 대신 전자레인지를 사용하는 메뉴예요.")
+        else:
+            st.caption("냄비와 프라이팬을 사용하는 기본 조리 메뉴예요.")
 
     recipes_for_kitchen = recipes_for_profile()
     all_tags = sorted({tag for recipe in recipes_for_kitchen for tag in recipe.ingredient_tags})
+    st.subheader("가지고 있는 재료로 찾기")
     selected_tags = st.multiselect(
         "가지고 있는 재료를 선택해 주세요",
         all_tags,
         placeholder="예: 밥, 계란, 김치",
     )
-    st.caption("재료가 많이 맞는 메뉴부터 추천해요. 재료를 고르지 않으면 전체 메뉴를 보여드려요.")
+    st.caption("선택한 재료가 많이 포함된 메뉴부터 보여드려요.")
 
     recipes = sorted(
         recipes_for_kitchen,
@@ -364,15 +370,21 @@ def render_home() -> None:
     for index, recipe in enumerate(recipes):
         matching = len(set(selected_tags) & set(recipe.ingredient_tags))
         with columns[index % 2]:
-            st.image(str(asset_path(recipe, "finished")), use_column_width=True)
-            st.markdown(f"### {recipe.title}")
-            st.caption(f"1인분 · 약 {recipe.total_minutes}분")
-            if selected_tags:
-                st.caption(f"선택 재료 {matching}개 포함")
-            if st.button("메뉴 자세히 보기", key=f"open-{recipe.folder}", use_container_width=True):
-                st.session_state.recipe_folder = recipe.folder
-                st.session_state.phase = "detail"
-                st.rerun()
+            with st.container(border=True):
+                st.image(str(asset_path(recipe, "finished")), use_column_width=True)
+                st.markdown(f"### {recipe.title}")
+                st.caption(f"1인분 · 약 {recipe.total_minutes}분")
+                if selected_tags:
+                    st.caption(f"선택 재료 {matching}개 포함")
+                if st.button(
+                    "레시피 보기",
+                    key=f"open-{recipe.folder}",
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    st.session_state.recipe_folder = recipe.folder
+                    st.session_state.phase = "detail"
+                    st.rerun()
 
 
 def render_detail(recipe: Recipe) -> None:
@@ -546,12 +558,12 @@ def main() -> None:
             theme_name == st.session_state.theme,
         )
 
-    _, theme_column = st.columns([12, 1])
+    _, theme_column = st.columns([10, 2])
     with theme_column:
-        with st.popover("Theme"):
+        with st.popover("테마"):
             for theme_name in THEME_PALETTES:
                 st.checkbox(
-                    theme_name,
+                    THEME_LABELS[theme_name],
                     key=theme_checkbox_key(theme_name),
                     on_change=select_theme,
                     args=(theme_name,),
@@ -578,10 +590,14 @@ def main() -> None:
     .step-marker {{ background: {palette["soft"]}; color: {palette["text"]}; }}
     .step-marker.current {{ background: {palette["accent"]}; color: {palette["button_text"]}; }}
     .step-marker.complete {{ background: {palette["complete"]}; color: {palette["text"]}; }}
-    .stAlert {{
-        background: {palette["surface"]} !important;
+    .stApp [data-testid="stAlert"] > div {{
+        background: {palette["soft"]} !important;
         color: {palette["text"]} !important;
-        border-color: {palette["border"]} !important;
+        border: 1px solid {palette["border"]} !important;
+        border-radius: 16px;
+    }}
+    .stApp [data-testid="stAlert"] svg {{
+        color: {palette["accent"]} !important;
     }}
     [data-testid="stPopoverBody"] {{
         width: 190px !important;
@@ -605,11 +621,21 @@ def main() -> None:
     [data-baseweb="menu"] {{ background: {palette["surface"]}; }}
     [data-baseweb="menu"] * {{ color: {palette["text"]} !important; }}
     div.stButton > button {{
-        background: {palette["accent"]};
-        color: {palette["button_text"]};
+        background: {palette["surface"]};
+        color: {palette["text"]};
         border-color: {palette["border"]};
     }}
     div.stButton > button:hover {{
+        background: {palette["soft"]};
+        color: {palette["text"]};
+        border-color: {palette["accent"]};
+    }}
+    div.stButton > button[kind="primary"] {{
+        background: {palette["accent"]};
+        color: {palette["button_text"]};
+        border-color: {palette["accent"]};
+    }}
+    div.stButton > button[kind="primary"]:hover {{
         background: {palette["accent_hover"]};
         color: {palette["button_text"]};
         border-color: {palette["accent_hover"]};
@@ -627,23 +653,48 @@ def main() -> None:
         f"""
         <style>
         [data-testid="stAppViewBlockContainer"] {{
-            max-width: 640px !important;
-            padding-top: 2rem;
-            padding-bottom: 2rem;
+            max-width: 760px !important;
+            padding: 2.25rem 1.25rem 3rem;
         }}
-        .main-title {{ font-size: 2rem; font-weight: 800; margin: 0; }}
-        .sub-title {{ margin: .25rem 0 1.2rem; }}
-        .eyebrow {{ font-size: .85rem; font-weight: 700; }}
+        .stApp {{ font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }}
+        .main-title {{ font-size: 2.35rem; font-weight: 850; letter-spacing: -.045em; margin: 0; }}
+        .sub-title {{ margin: .35rem 0 1.6rem; font-size: 1.05rem; line-height: 1.6; }}
+        .eyebrow {{ color: {palette["accent"]}; font-size: .8rem; font-weight: 800; letter-spacing: .08em; }}
+        .stApp [data-testid="stVerticalBlockBorderWrapper"] {{
+            border-color: {palette["border"]} !important;
+            border-radius: 20px !important;
+            background: {palette["surface"]} !important;
+        }}
+        .stApp [data-testid="stMetric"] {{
+            background: {palette["surface"]};
+            border: 1px solid {palette["border"]};
+            border-radius: 16px;
+            padding: .8rem 1rem;
+        }}
+        .stApp [data-testid="stExpander"] {{
+            border: 1px solid {palette["border"]};
+            border-radius: 16px;
+            background: {palette["surface"]};
+        }}
         .time-badge {{
             display: inline-block; border-radius: 999px;
-            padding: .45rem .8rem; font-weight: 700;
+            padding: .55rem .9rem; font-weight: 750;
+            border: 1px solid {palette["border"]};
         }}
         .step-marker {{
-            text-align: center; padding: .5rem; border-radius: 999px;
+            text-align: center; padding: .55rem; border-radius: 999px;
             font-weight: 700;
         }}
-        div.stButton > button {{ border-radius: 12px; min-height: 2.5rem; font-weight: 700; }}
-        div[data-testid="stImage"] img {{ border-radius: 16px; }}
+        div.stButton > button {{
+            border-radius: 14px; min-height: 2.8rem; font-weight: 750;
+            transition: transform .15s ease, box-shadow .15s ease;
+        }}
+        div.stButton > button:hover {{ transform: translateY(-1px); box-shadow: 0 5px 14px rgba(44, 40, 37, .12); }}
+        div[data-testid="stImage"] img {{ border-radius: 18px; }}
+        @media (max-width: 640px) {{
+            [data-testid="stAppViewBlockContainer"] {{ padding: 1.35rem .85rem 2rem; }}
+            .main-title {{ font-size: 2rem; }}
+        }}
         {theme_css}
         </style>
         """,
