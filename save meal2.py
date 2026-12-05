@@ -454,12 +454,15 @@ def render_cooking(recipe: Recipe) -> None:
 
     progress_columns = st.columns(len(recipe.steps))
     for index, column in enumerate(progress_columns):
-        state = "complete" if index < step_index else "current" if index == step_index else "upcoming"
         with column:
-            st.markdown(
-                f'<div class="step-marker {state}">{index + 1}</div>',
-                unsafe_allow_html=True,
-            )
+            if st.button(
+                str(index + 1),
+                key=f"step-nav-{recipe.folder}-{index + 1}",
+                type="primary" if index == step_index else "secondary",
+                help=f"{index + 1}단계로 이동",
+            ) and index != step_index:
+                st.session_state.step_index = index
+                st.rerun()
 
     badge, setting = st.columns([1, 2])
     with badge:
@@ -587,9 +590,6 @@ def main() -> None:
     .main-title, .eyebrow, a {{ color: {palette["accent"]} !important; }}
     .sub-title {{ color: {palette["muted"]}; }}
     .time-badge {{ background: {palette["soft"]}; color: {palette["text"]}; }}
-    .step-marker {{ background: {palette["soft"]}; color: {palette["text"]}; }}
-    .step-marker.current {{ background: {palette["accent"]}; color: {palette["button_text"]}; }}
-    .step-marker.complete {{ background: {palette["complete"]}; color: {palette["text"]}; }}
     .stApp [data-testid="stAlert"] > div {{
         background: {palette["soft"]} !important;
         color: {palette["text"]} !important;
@@ -680,10 +680,6 @@ def main() -> None:
             display: inline-block; border-radius: 999px;
             padding: .55rem .9rem; font-weight: 750;
             border: 1px solid {palette["border"]};
-        }}
-        .step-marker {{
-            text-align: center; padding: .55rem; border-radius: 999px;
-            font-weight: 700;
         }}
         div.stButton > button {{
             border-radius: 14px; min-height: 2.8rem; font-weight: 750;
